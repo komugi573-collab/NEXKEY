@@ -1,0 +1,82 @@
+name: Build NEXKEY APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Позволяет загрузить в репозиторий один ZIP (удобно с телефона).
+      - name: Найти проект (при необходимости распаковать ZIP)
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            ZIP=$(ls NEXKEY*.zip | head -n 1)
+            unzip -q -o "$ZIP" -d _src
+            DIR=$(dirname "$(find _src -name settings.gradle.kts | head -n 1)")
+            cp -a "$DIR"/. .
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # На образе ubuntu-latest Android SDK уже установлен (ANDROID_HOME задан).
+      # Action setup-android@v3 падал на обновлении cmdline-tools, поэтому он убран.
+      - name: Android SDK
+        run: |
+          # sdkmanager не в PATH: берём его из установленного SDK.
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKM" ]; then SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n 1); fi
+          echo "Используем: $SDKM"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-35" "build-tools;34.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk NEXKEY_1.0.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXKEY_1.0
+          path: NEXKEY_1.0.apk
+
+      # Проверки идут после публикации APK: сбой теста помечает сборку красной, но APK остаётся.
+      - name: Тесты
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Lint
+        run: ./gradlew lintDebug
+
+      - name: Подписанный релиз (только если заданы секреты)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.NEXKEY_KEYSTORE_BASE64 }}
+          NEXKEY_KEYSTORE_PASSWORD: ${{ secrets.NEXKEY_KEYSTORE_PASSWORD }}
+          NEXKEY_KEY_ALIAS: ${{ secrets.NEXKEY_KEY_ALIAS }}
+          NEXKEY_KEY_PASSWORD: ${{ secrets.NEXKEY_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "Секреты не заданы — релиз пропущен."; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          NEXKEY_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
+          mkdir -p release && cp app/build/outputs/apk/release/app-release.apk release/NEXKEY_1.0.apk
+          rm "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NEXKEY_1.0_release
+          path: release/NEXKEY_1.0.apk
+          if-no-files-found: ignore
