@@ -18,7 +18,7 @@ jobs:
       - name: Найти проект (при необходимости распаковать ZIP)
         run: |
           if [ ! -f settings.gradle.kts ]; then
-            ZIP=$(ls NEXKEY*.zip | head -n 1)
+            ZIP=NEXKEY_1.2.zip
             unzip -q -o "$ZIP" -d _src
             DIR=$(dirname "$(find _src -name settings.gradle.kts | head -n 1)")
             cp -a "$DIR"/. .
@@ -46,12 +46,12 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk NEXKEY_1.1.apk
+          cp app/build/outputs/apk/debug/app-debug.apk NEXKEY_1.2.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NEXKEY_1.1
-          path: NEXKEY_1.1.apk
+          name: NEXKEY_1.2
+          path: NEXKEY_1.2.apk
 
       # Проверки идут после публикации APK: сбой теста помечает сборку красной, но APK остаётся.
       - name: Тесты
@@ -72,11 +72,11 @@ jobs:
           if [ -z "$KEYSTORE_BASE64" ]; then echo "Секреты не заданы — релиз пропущен."; exit 0; fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           NEXKEY_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
-          mkdir -p release && cp app/build/outputs/apk/release/app-release.apk release/NEXKEY_1.1.apk
+          mkdir -p release && cp app/build/outputs/apk/release/app-release.apk release/NEXKEY_1.2.apk
           rm "$RUNNER_TEMP/release.jks"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NEXKEY_1.1_release
-          path: release/NEXKEY_1.1.apk
+          name: NEXKEY_1.2_release
+          path: release/NEXKEY_1.2.apk
           if-no-files-found: ignore
