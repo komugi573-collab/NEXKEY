@@ -18,7 +18,7 @@ jobs:
       - name: Найти проект (при необходимости распаковать ZIP)
         run: |
           if [ ! -f settings.gradle.kts ]; then
-            ZIP=NEXKEY_1.2.zip
+            ZIP="NEXKEY_1.2 (1).zip"
             if ! unzip -tq "$ZIP"; then echo "::error::Invalid ZIP archive"; exit 1; fi
             unzip -q -o "$ZIP" -d _src
             DIR=$(dirname "$(find _src -name settings.gradle.kts | head -n 1)")
