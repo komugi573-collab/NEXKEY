@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -18,39 +18,22 @@ jobs:
       - name: Найти проект (при необходимости распаковать ZIP)
         run: |
           if [ ! -f settings.gradle.kts ]; then
-            ZIP="NEXKEY_1.2 (1).zip"
-            if ! unzip -tq "$ZIP"; then echo "::error::Invalid ZIP archive"; exit 1; fi
-            unzip -q -o "$ZIP" -d _src
+            USE=""
+            # Берём самый новый по номеру ZIP, который не повреждён; битые файлы пропускаются.
+            mapfile -t ZIPS < <(ls NEXKEY*.zip 2>/dev/null | sort -rV)
+            for ZIP in "${ZIPS[@]}"; do
+              if unzip -tq "$ZIP" > /dev/null 2>&1; then USE="$ZIP"; break; fi
+              echo "::warning::Пропущен повреждённый или неполный файл: $ZIP"
+            done
+            if [ -z "$USE" ]; then
+              echo "::error::В репозитории нет целого NEXKEY*.zip и нет файлов проекта. Загрузите ZIP заново."
+              exit 1
+            fi
+            echo "Распаковываю: $USE"
+            unzip -q -o "$USE" -d _src
             DIR=$(dirname "$(find _src -name settings.gradle.kts | head -n 1)")
             cp -a "$DIR"/. .
           fi
-
-      - name: Apply corrected NEXKEY 1.2 sources
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import hashlib
-          p = Path("app/src/main/java/com/nexkey/keyboard/core/Theme.kt")
-          s = p.read_bytes()
-          anchor = b'            t("contrast",'
-          extra = '''            t("rose_gold", "Rose Gold", 0x3A1F2B, 0x160A12, 0x7A4A5A, 0x4F2C3A, 0xFFEDEF, 0xF4B6C2, Effect.PARTICLES, 80, 18, 65, 70, 40, "shimmer", 50, "pulse"),
-                      t("emerald", "Emerald", 0x062B22, 0x020F0B, 0x0F5A45, 0x0A3D2F, 0xE6FFF5, 0x2EE6A6, Effect.GLASS_PULSE, 75, 16, 60, 60, 40, "aurora", 50),
-                      t("synthwave", "Synthwave", 0x2B0A4A, 0x0A0420, 0x4B1D7A, 0x2E1250, 0xFFE6FA, 0xFF4DDB, Effect.NEON_GLOW, 85, 6, 40, 80, 50, "sun", 55, "pulse"),
-                      t("lavender", "Lavender Mist", 0xE9E1FA, 0xC9D8F5, 0xFFFFFF, 0xDCD3F2, 0x372B57, 0x8B7BEF, Effect.SOFT_PULSE, 75, 18, 70, 40, 20, "orbs", 45),
-          '''
-          extra = b''.join(b'            '+line.strip().encode()+b'\n' for line in extra.splitlines() if line.strip())
-          assert s.count(anchor) == 1
-          s = s.replace(anchor, extra + anchor)
-          assert hashlib.sha256(s).hexdigest() == "fdc52121a3f7ba7ab435146aa9c730c932351626d9d13604765e74cb9f5c256d"
-          p.write_bytes(s)
-          p = Path("DEVELOPMENT_PROGRESS.md")
-          s = p.read_bytes()
-          anchor = '- Панель «Размер и режимы»'.encode()
-          assert s.count(anchor) == 1
-          s = s.replace(anchor, '- Новые темы: Rose Gold, Emerald, Synthwave, Lavender Mist.\n'.encode()+anchor)
-          assert hashlib.sha256(s).hexdigest() == "0dbd8b1850e53a8570e4daf2d092cec83d2cfe442bacf2a0bb4ed78acd3366eb"
-          p.write_bytes(s)
-          PY
 
       - uses: actions/setup-java@v4
         with:
@@ -74,12 +57,20 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
-          cp app/build/outputs/apk/debug/app-debug.apk NEXKEY_1.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk NEXKEY.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NEXKEY_1.2
-          path: NEXKEY_1.2.apk
+          name: NEXKEY
+          path: NEXKEY.apk
+
+      # APK прикладывается к выпуску (Releases): на телефоне его можно скачать одним нажатием, без распаковки архива.
+      - name: Выпуск с APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${{ github.run_number }}"
+          gh release create "$TAG" NEXKEY.apk --title "NEXKEY сборка ${{ github.run_number }}" --notes "Debug APK. Установите поверх предыдущей сборки, если подпись та же." --target "${{ github.sha }}" || echo "::warning::Не удалось создать выпуск"
 
       # Проверки идут после публикации APK: сбой теста помечает сборку красной, но APK остаётся.
       - name: Тесты
@@ -100,11 +91,11 @@ jobs:
           if [ -z "$KEYSTORE_BASE64" ]; then echo "Секреты не заданы — релиз пропущен."; exit 0; fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           NEXKEY_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
-          mkdir -p release && cp app/build/outputs/apk/release/app-release.apk release/NEXKEY_1.2.apk
+          mkdir -p release && cp app/build/outputs/apk/release/app-release.apk release/NEXKEY_release.apk
           rm "$RUNNER_TEMP/release.jks"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: NEXKEY_1.2_release
-          path: release/NEXKEY_1.2.apk
+          name: NEXKEY_release
+          path: release/NEXKEY_release.apk
           if-no-files-found: ignore

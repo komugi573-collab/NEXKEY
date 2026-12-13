@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NEXKEY</string>
+    <string name="ime_name">Клавиатура NEXKEY</string>
+    <string name="subtype_ru">Русский</string>
+    <string name="subtype_en">English</string>
+    <color name="icon_bg">#FF140A2A</color>
+    <color name="app_bg">#FF0E0A1A</color>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#FFA855F7</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bg</item>
+    </style>
+</resources>
