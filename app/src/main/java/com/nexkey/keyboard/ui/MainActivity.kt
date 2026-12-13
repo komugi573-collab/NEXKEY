@@ -178,7 +178,7 @@ class MainActivity : Activity() {
         val body = column(4)
         body.build()
         val root = column(8)
-        root.add(header(title))
+        if (title.isNotEmpty()) root.add(header(title))
         root.add(scroller(body), Ui.MATCH, 0, 1f)
         return root
     }
@@ -186,7 +186,7 @@ class MainActivity : Activity() {
     /** Раздел с закреплённой верхней частью и списком, который прокручивается сам. */
     fun fixedScreen(title: String, build: LinearLayout.() -> Unit): View {
         val root = column(8)
-        root.add(header(title))
+        if (title.isNotEmpty()) root.add(header(title))
         root.build()
         return root
     }

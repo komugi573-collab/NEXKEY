@@ -21,6 +21,12 @@ class HomeScreenTest {
         if (v is ViewGroup && depth < 6) for (i in 0 until v.childCount) dump(v.getChildAt(i), depth + 1, out)
     }
 
+    private fun findScroll(v: View): android.widget.ScrollView? {
+        if (v is android.widget.ScrollView) return v
+        if (v is ViewGroup) for (i in 0 until v.childCount) findScroll(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
     private fun check(label: String, activity: MainActivity) {
         val decor = activity.window.decorView
         decor.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2200, View.MeasureSpec.EXACTLY))
@@ -30,6 +36,8 @@ class HomeScreenTest {
         println(out)
         val content = activity.findViewById<ViewGroup>(android.R.id.content)
         assertTrue("$label: пустой content\n$out", content.childCount > 0 && content.getChildAt(0).height > 0)
+        val scroll = findScroll(content)
+        assertTrue("$label: прокручиваемая область имеет нулевую высоту\n$out", scroll != null && scroll.height > 500)
     }
 
     @Test fun homeScreenIsLaidOut() {
