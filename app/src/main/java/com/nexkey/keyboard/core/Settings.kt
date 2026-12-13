@@ -36,9 +36,10 @@ object S {
     val fxSize = Range("fxSize", "Размер частиц", 100, 40, 250, "%")
     val fxGlow = Range("fxGlow", "Сила свечения", 70, 0, 100, "%")
     val fxNeighbors = Toggle("fxNeighbors", "Реакция соседних клавиш", true)
+    val fxVariety = Toggle("fxVariety", "Оттенки эффекта слегка меняются", true)
     val effectOptions: List<Opt<*>> = listOf(
         effect, effect2, effectDigits, effectSpace, effectSymbols, effectFunc, fxColor, fxRandom, fxBrightness,
-        fxIntensity, fxAlpha, fxDuration, fxSpeed, fxParticles, fxRadius, fxSize, fxGlow, fxNeighbors
+        fxIntensity, fxAlpha, fxDuration, fxSpeed, fxParticles, fxRadius, fxSize, fxGlow, fxNeighbors, fxVariety
     )
 
     // Вид клавиатуры
@@ -46,7 +47,7 @@ object S {
     val height = Range("height", "Высота клавиатуры", 100, 60, 220, "%")
     val kbWidth = Range("kbWidth", "Ширина клавиатуры", 100, 60, 100, "%")
     val keyGap = Range("keyGap", "Промежутки", 5, 1, 12, " dp")
-    val fontSize = Range("fontSize", "Размер букв", 100, 60, 240, "%")
+    val fontSize = Range("fontSize", "Размер шрифта", 100, 50, 200, "%")
     val fontBold = Toggle("fontBold", "Жирный шрифт", false)
     val numberRow = Toggle("numberRow", "Ряд цифр", true)
     val hints = Toggle("hints", "Дополнительные символы на клавишах", true)
@@ -104,7 +105,7 @@ object S {
     val smartOptions: List<Opt<*>> = listOf(suggestions, correction, fixLayout, autoCap, doubleSpace, learn)
 
     // Буфер
-    val clipHistory = Toggle("clipHistory", "Сохранять историю буфера", false)
+    val clipHistory = Toggle("clipHistory", "Сохранять историю буфера", true)
     val clipLimit = Range("clipLimit", "Лимит записей", 200, 20, 1000)
     val clipDays = Range("clipDays", "Срок хранения, дней (0 — бессрочно)", 30, 0, 365)
     val clipSkipCards = Toggle("clipSkipCards", "Не сохранять номера карт и коды", true)

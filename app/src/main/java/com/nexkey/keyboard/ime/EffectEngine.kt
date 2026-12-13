@@ -50,6 +50,8 @@ class EffectEngine(private val density: Float) {
     private var brightness = .9f
     private var glow = .6f
     private var random = false
+    private var variety = true
+    private val hsvIn = FloatArray(3)
     private var layers = 3
 
     var neighbours = true
@@ -67,6 +69,7 @@ class EffectEngine(private val density: Float) {
         brightness = p[S.fxBrightness] / 100f
         glow = p[S.fxGlow] / 100f
         random = p[S.fxRandom]
+        variety = p[S.fxVariety]
         neighbours = p[S.fxNeighbors] && quality > 0
         particles = min(p[S.fxParticles], intArrayOf(4, 10, 24, 40)[quality])
         layers = intArrayOf(1, 2, 3, 4)[quality]
@@ -88,7 +91,7 @@ class EffectEngine(private val density: Float) {
         fx.y = rect.centerY()
         fx.start = now
         fx.seed = counter * 7919
-        fx.color = if (random) hue((counter * 67f) % 360f) else color
+        fx.color = if (random) hue((counter * 67f) % 360f) else if (variety) vary(color, fx.seed) else color
         fx.active = true
         hasActive = true
     }
@@ -125,6 +128,14 @@ class EffectEngine(private val density: Float) {
     private fun hue(h: Float): Int {
         hsv[0] = (h % 360f + 360f) % 360f
         return Color.HSVToColor(hsv)
+    }
+
+    /** Цвет темы со сдвигом оттенка в пределах ±15°: каждое нажатие выглядит чуть иначе, но остаётся в гамме темы. */
+    private fun vary(color: Int, seed: Int): Int {
+        Color.colorToHSV(color, hsvIn)
+        if (hsvIn[1] < .12f) return color
+        hsvIn[0] = ((hsvIn[0] + (rnd(seed, 3) - .5f) * 30f) % 360f + 360f) % 360f
+        return Color.HSVToColor(Color.alpha(color), hsvIn)
     }
 
     private fun rnd(seed: Int, i: Int): Float {

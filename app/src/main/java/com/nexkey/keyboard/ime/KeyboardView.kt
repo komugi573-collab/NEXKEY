@@ -222,7 +222,8 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
         val theme = renderer.theme
         val r = box.rect
         val key = box.key
-        val base = min(r.height() * .46f, dp(26f)) * prefs[S.fontSize] / 100f
+        // Крупный шрифт (до 200%) ограничен высотой клавиши, чтобы буква не выходила за край.
+        val base = min(min(r.height() * .46f, dp(26f)) * prefs[S.fontSize] / 100f, r.height() * .78f)
         val isDigit = key.label.length == 1 && key.label[0].isDigit()
         text.color = if (isDigit) theme.digit else theme.text
         when (key.kind) {

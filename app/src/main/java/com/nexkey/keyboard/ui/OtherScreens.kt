@@ -146,7 +146,7 @@ fun MainActivity.settingsScreen(): View {
     val preview = PreviewKeyboard(this)
     val controls = column(4)
     val sizes = listOf(S.height, S.kbWidth, S.fontSize, S.keyGap, S.fontBold)
-    controls.add(label("Размер клавиатуры и букв", 18f))
+    controls.add(label("Размер клавиатуры и шрифта", 18f))
     optionViews(sizes).forEach { controls.add(it, margin = 2) }
     controls.add(chip("Сбросить размеры") {
         nexkey.settings.reset(sizes)
