@@ -11,7 +11,8 @@ data class TypingRules(
     val correctionLevel: Int = 0,
     val doubleSpacePeriod: Boolean = false,
     val autoCap: Boolean = false,
-    val fixLayout: Boolean = true
+    val fixLayout: Boolean = true,
+    val fixCaps: Boolean = true
 )
 
 class Typing(private val editor: Editor) {
@@ -45,6 +46,16 @@ class Typing(private val editor: Editor) {
         val before = editor.textBefore(64)
         val word = wordAtEnd(before)
         val s = suggester
+        // Случайный Caps Lock: «пРИВЕТ» → «Привет» (нужно минимум три заглавные подряд, чтобы не трогать iOS, mRNA и т. п.).
+        if (rules.fixCaps && word.length >= 4 && !word.any { it.isDigit() } && before.dropLast(word.length).lastOrNull().let { it == null || it !in "@./\\_:#" }) {
+            val capsFixed = CaseFix.fixWord(word, 3)
+            if (capsFixed != word) {
+                editor.deleteBefore(word.length)
+                editor.commit(capsFixed + separator)
+                undo = (capsFixed + separator) to (word + separator)
+                return
+            }
+        }
         // Части адресов и почты (после . @ /) не исправляются.
         val glued = word.isNotEmpty() && before.dropLast(word.length).lastOrNull().let { it != null && it in "@./\\_:#" }
         if (s != null && word.isNotEmpty() && !glued) {

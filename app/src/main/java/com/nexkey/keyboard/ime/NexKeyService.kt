@@ -19,6 +19,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.nexkey.keyboard.NexKeyApp
 import com.nexkey.keyboard.R
+import com.nexkey.keyboard.core.languages
+import com.nexkey.keyboard.core.Languages
 import com.nexkey.keyboard.core.Dictionary
 import com.nexkey.keyboard.core.Editor
 import com.nexkey.keyboard.core.FieldKind
@@ -189,13 +191,7 @@ class NexKeyService : InputMethodService(), KeyboardListener {
 
     // ── Применение настроек ──────────────────────────────────────
 
-    private fun languages(): List<String> {
-        val list = ArrayList<String>()
-        if (prefs[S.langRu]) list.add("ru")
-        if (prefs[S.langEn]) list.add("en")
-        if (list.isEmpty()) list.add("ru")
-        return list
-    }
+    private fun languages(): List<String> = prefs.languages()
 
     private fun language(): String = prefs[S.lang].takeIf { it in languages() } ?: languages().first()
 
@@ -207,7 +203,8 @@ class NexKeyService : InputMethodService(), KeyboardListener {
         view.configure(p, theme(), Backgrounds.load(this, p))
         (view.parent?.parent as? View)?.setBackgroundColor(theme().bg2 or 0xFF000000.toInt())
         view.secure = privateField
-        view.setRows(Layouts.build(page, language(), field, p[S.numberRow], languages().size > 1, query == null))
+        view.language = Languages.of(language())
+        view.setRows(Layouts.build(page, language(), field, p[S.numberRow], languages().size > 1, query == null, p[S.bottomRow]))
         view.enterLabel = enterLabel()
 
         val smart = Privacy.allowsSuggestions(inputType, imeOptions)
@@ -215,7 +212,8 @@ class NexKeyService : InputMethodService(), KeyboardListener {
             correctionLevel = if (smart && !p[S.gameMode]) p[S.correction].toInt() else 0,
             doubleSpacePeriod = p[S.doubleSpace] && field == FieldKind.TEXT && !privateField,
             autoCap = p[S.autoCap] && field == FieldKind.TEXT && !privateField,
-            fixLayout = p[S.fixLayout]
+            fixLayout = p[S.fixLayout],
+            fixCaps = p[S.fixCaps] && !privateField
         )
         loadDictionary()
         panelId?.let { openPanel(it) }
@@ -231,7 +229,7 @@ class NexKeyService : InputMethodService(), KeyboardListener {
         typing.suggester = null
         scope.launch {
             val loaded = app.repository.dictionary(lang)
-            val other = app.repository.dictionary(if (lang == "ru") "en" else "ru")
+            val other = app.repository.dictionary(if (lang == "en") "ru" else "en")
             if (lang == dictionaryLang) {
                 dictionary = loaded
                 typing.suggester = Suggester(loaded, other) { app.repository.userWords }
@@ -513,7 +511,7 @@ class NexKeyService : InputMethodService(), KeyboardListener {
 
     private fun switchPage(next: Page) {
         page = next
-        keyboard?.setRows(Layouts.build(page, language(), field, prefs[S.numberRow], languages().size > 1, query == null))
+        keyboard?.setRows(Layouts.build(page, language(), field, prefs[S.numberRow], languages().size > 1, query == null, prefs[S.bottomRow]))
     }
 
     override fun onDelete() {

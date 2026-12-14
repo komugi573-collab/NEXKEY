@@ -9,6 +9,8 @@ import android.widget.GridView
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.nexkey.keyboard.core.languages
+import com.nexkey.keyboard.core.Languages
 import com.nexkey.keyboard.core.Editor
 import com.nexkey.keyboard.core.EmojiCatalog
 import com.nexkey.keyboard.core.EmojiItem
@@ -124,11 +126,13 @@ class PreviewKeyboard(
     }
 
     private fun apply() {
-        if (!(lang == "ru" && prefs[S.langRu]) && !(lang == "en" && prefs[S.langEn])) lang = if (prefs[S.langRu]) "ru" else "en"
+        val languages = prefs.languages()
+        if (lang !in languages) lang = languages.first()
+        keyboard.language = Languages.of(lang)
         val theme = themeOverride ?: app.repository.theme(prefs[S.theme])
         keyboard.configure(prefs, theme, Backgrounds.load(activity, prefs))
-        keyboard.setRows(Layouts.build(page, lang, FieldKind.TEXT, prefs[S.numberRow], prefs[S.langRu] && prefs[S.langEn]))
-        typing.rules = TypingRules(prefs[S.correction].toInt(), prefs[S.doubleSpace], prefs[S.autoCap], prefs[S.fixLayout])
+        keyboard.setRows(Layouts.build(page, lang, FieldKind.TEXT, prefs[S.numberRow], languages.size > 1, true, prefs[S.bottomRow]))
+        typing.rules = TypingRules(prefs[S.correction].toInt(), prefs[S.doubleSpace], prefs[S.autoCap], prefs[S.fixLayout], prefs[S.fixCaps])
         loadDictionary()
         updateShift()
     }
@@ -137,7 +141,7 @@ class PreviewKeyboard(
         val wanted = lang
         app.scope.launch {
             val dictionary = app.repository.dictionary(wanted)
-            val other = app.repository.dictionary(if (wanted == "ru") "en" else "ru")
+            val other = app.repository.dictionary(if (wanted == "en") "ru" else "en")
             if (wanted == lang) typing.suggester = Suggester(dictionary, other) { app.repository.userWords }
         }
     }
@@ -205,8 +209,9 @@ class PreviewKeyboard(
     }
 
     override fun onSwitchLanguage() {
-        if (!prefs[S.langRu] || !prefs[S.langEn]) return
-        lang = if (lang == "ru") "en" else "ru"
+        val languages = prefs.languages()
+        if (languages.size < 2) return
+        lang = languages[(languages.indexOf(lang) + 1) % languages.size]
         apply()
     }
 }

@@ -24,4 +24,6 @@ class Tint(key: String, label: String) : Opt<Int>(key, label, 0)
 class Prefs(private val values: Map<String, Any> = emptyMap()) {
     operator fun <T : Any> get(opt: Opt<T>): T = opt.sanitize(values[opt.key])
     fun <T : Any> with(opt: Opt<T>, value: T): Prefs = Prefs(values + (opt.key to (value as Any)))
+    /** Значение настройки без привязки к типу: для сохранения наборов настроек. */
+    fun raw(opt: Opt<*>): Any = opt.sanitize(values[opt.key])
 }

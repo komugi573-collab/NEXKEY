@@ -85,6 +85,13 @@ object S {
     // Языки и жесты
     val langRu = Toggle("langRu", "Русский (ЙЦУКЕН)", true)
     val langEn = Toggle("langEn", "English (QWERTY)", true)
+    val langUk = Toggle("langUk", Languages.of("uk").settingTitle, false)
+    val langBe = Toggle("langBe", Languages.of("be").settingTitle, false)
+    val langKk = Toggle("langKk", Languages.of("kk").settingTitle, false)
+    val langDe = Toggle("langDe", Languages.of("de").settingTitle, false)
+    val langTr = Toggle("langTr", Languages.of("tr").settingTitle, false)
+    val langToggles: Map<String, Toggle> = mapOf(
+        "ru" to langRu, "en" to langEn, "uk" to langUk, "be" to langBe, "kk" to langKk, "de" to langDe, "tr" to langTr)
     val lang = Str("lang", "ru")
     val spaceSwipe = Pick("spaceSwipe", "Свайп по пробелу", "cursor",
         listOf("cursor" to "Перемещает курсор", "lang" to "Меняет язык", "off" to "Отключён"))
@@ -92,7 +99,7 @@ object S {
     val longPress = Toggle("longPress", "Долгое нажатие", true)
     val longPressMs = Range("longPressMs", "Задержка долгого нажатия", 350, 200, 800, " мс")
     val repeatDelete = Toggle("repeatDelete", "Повтор удаления при удержании", true)
-    val languageOptions: List<Opt<*>> = listOf(langRu, langEn, spaceSwipe, deleteSwipe, longPress, longPressMs, repeatDelete)
+    val languageOptions: List<Opt<*>> = listOf(langRu, langEn, langUk, langBe, langKk, langDe, langTr, spaceSwipe, deleteSwipe, longPress, longPressMs, repeatDelete)
 
     // Умный ввод
     val suggestions = Toggle("suggestions", "Подсказки слов", true)
@@ -101,8 +108,9 @@ object S {
     val autoCap = Toggle("autoCap", "Заглавная буква в начале предложения", true)
     val doubleSpace = Toggle("doubleSpace", "Точка по двойному пробелу", true)
     val fixLayout = Toggle("fixLayout", "Исправлять неверную раскладку (ghbdtn → привет)", true)
+    val fixCaps = Toggle("fixCaps", "Исправлять случайный Caps Lock (пРИВЕТ → Привет)", true)
     val learn = Toggle("learn", "Запоминать новые слова", true)
-    val smartOptions: List<Opt<*>> = listOf(suggestions, correction, fixLayout, autoCap, doubleSpace, learn)
+    val smartOptions: List<Opt<*>> = listOf(suggestions, correction, fixLayout, fixCaps, autoCap, doubleSpace, learn)
 
     // Буфер
     val clipHistory = Toggle("clipHistory", "Сохранять историю буфера", true)
@@ -118,6 +126,23 @@ object S {
     val symbolRecent = Str("symbolRecent", "")
     val symbolFav = Str("symbolFav", "")
     val skinTone = Range("skinTone", "Оттенок кожи", 0, 0, 5)
+    /** Клавиши нижней строки между «?123» и Enter, слева направо; см. Layouts.BOTTOM_KEYS. */
+    val bottomRow = Str("bottomRow", Layouts.BOTTOM_DEFAULT)
+
+    // Тема по расписанию
+    val scheduleMode = Pick("scheduleMode", "Тема по расписанию", "off",
+        listOf("off" to "Выключена", "time" to "По времени суток", "system" to "Как тёмная тема системы"))
+    val dayTheme = Str("dayTheme", "minimal_white")
+    val nightTheme = Str("nightTheme", "midnight")
+    val nightFrom = Range("nightFrom", "Ночь начинается в", 21, 0, 23, " ч")
+    val nightTo = Range("nightTo", "Ночь заканчивается в", 7, 0, 23, " ч")
+    val themeFade = Toggle("themeFade", "Плавная смена темы", true)
+    val scheduleOptions: List<Opt<*>> = listOf(scheduleMode, nightFrom, nightTo, themeFade)
+
+    // Свои наборы эффектов
+    val fxPresets = Str("fxPresets", "[]")
+    val fxBindings = Str("fxBindings", "{}")
+
     val templates = Str("templates", "Здравствуйте!\nСпасибо!\nСейчас занят, отвечу позже.\nУже еду.")
     val onboarded = Toggle("onboarded", "Знакомство пройдено", false)
     val mascotMotion = Toggle("mascotMotion", "Анимации маскота", true)
@@ -132,3 +157,7 @@ object Lines {
         return (if (item in list) list - item else list + item).joinToString("\n")
     }
 }
+
+/** Включённые языки ввода в порядке переключения; если ничего не выбрано, остаётся русский. */
+fun Prefs.languages(): List<String> =
+    Languages.all.map { it.code }.filter { this[S.langToggles.getValue(it)] }.ifEmpty { listOf("ru") }

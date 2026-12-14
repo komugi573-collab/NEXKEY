@@ -40,7 +40,8 @@ class Repository(private val context: Context) {
     suspend fun dictionary(lang: String): Dictionary = withContext(Dispatchers.Default) {
         synchronized(dictionaries) {
             dictionaries.getOrPut(lang) {
-                val words = context.assets.open("dict_$lang.txt").bufferedReader().use { it.readLines() }
+                // У языков без встроенного словаря подсказки строятся только из слов пользователя.
+                val words = runCatching { context.assets.open("dict_$lang.txt").bufferedReader().use { it.readLines() } }.getOrDefault(emptyList())
                 Dictionary(words, lang)
             }
         }

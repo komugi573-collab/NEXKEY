@@ -25,6 +25,8 @@ import com.nexkey.keyboard.core.Key
 import com.nexkey.keyboard.core.KeyKind
 import com.nexkey.keyboard.core.Prefs
 import com.nexkey.keyboard.core.S
+import com.nexkey.keyboard.core.Language
+import com.nexkey.keyboard.core.Languages
 import com.nexkey.keyboard.core.Theme
 import kotlin.math.abs
 import kotlin.math.min
@@ -115,6 +117,9 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
         place()
         invalidate()
     }
+
+    /** Язык раскладки: от него зависит регистр (например, турецкая «İ»). */
+    var language: Language = Languages.of("ru")
 
     fun setRows(value: List<List<Key>>) {
         cancelAll()
@@ -216,7 +221,7 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private fun display(key: Key): String =
-        if (key.kind == KeyKind.CHAR && shift != ShiftState.OFF && key.label.length == 1) key.label.uppercase() else key.label
+        if (key.kind == KeyKind.CHAR && shift != ShiftState.OFF && key.label.length == 1) language.upper(key.label) else key.label
 
     private fun drawLabel(c: Canvas, box: Box) {
         val theme = renderer.theme
@@ -291,7 +296,7 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private fun options(box: Box): List<String> =
-        if (shift == ShiftState.OFF) box.key.alts else box.key.alts.map { if (it.length == 1) it.uppercase() else it }
+        if (shift == ShiftState.OFF) box.key.alts else box.key.alts.map { if (it.length == 1) language.upper(it) else it }
 
     private fun layoutPopup(box: Box, count: Int) {
         val cell = maxOf(box.rect.width().coerceAtMost(dp(48f)), dp(36f)).coerceAtMost(width.toFloat() / count)

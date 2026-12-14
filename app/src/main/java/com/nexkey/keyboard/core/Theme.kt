@@ -36,6 +36,19 @@ data class Theme(
     }.toString(2)
 
     companion object {
+        /** Плавный переход между темами: t = 0 — тема a, t = 1 — тема b. Узор и эффект берутся от ближней темы. */
+        fun blend(a: Theme, b: Theme, t: Float): Theme {
+            val k = t.coerceIn(0f, 1f)
+            fun ch(x: Int, y: Int) = (x + (y - x) * k).toInt()
+            fun col(x: Int, y: Int) = (ch(x ushr 24, y ushr 24) shl 24) or (ch((x shr 16) and 255, (y shr 16) and 255) shl 16) or
+                (ch((x shr 8) and 255, (y shr 8) and 255) shl 8) or ch(x and 255, y and 255)
+            val near = if (k < .5f) a else b
+            return Theme(b.id, b.name, col(a.bg1, b.bg1), col(a.bg2, b.bg2), col(a.key, b.key), col(a.func, b.func),
+                col(a.space, b.space), col(a.text, b.text), col(a.digit, b.digit), col(a.glow, b.glow),
+                ch(a.keyAlpha, b.keyAlpha), ch(a.radius, b.radius), ch(a.gloss, b.gloss), ch(a.border, b.border),
+                ch(a.shadow, b.shadow), near.effect, near.pattern, ch(a.keyGradient, b.keyGradient), near.outline)
+        }
+
         const val FORMAT = "nexkey-theme-1"
         const val MAX_IMPORT_CHARS = 20_000
         val PATTERNS = listOf(

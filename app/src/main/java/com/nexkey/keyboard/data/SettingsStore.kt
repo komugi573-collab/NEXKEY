@@ -45,6 +45,14 @@ class SettingsStore(private val context: Context, private val scope: CoroutineSc
         if (!quiet) listeners.forEach { it() }
     }
 
+    private fun <T : Any> setAny(opt: Opt<T>, value: Any, quiet: Boolean) = set(opt, opt.sanitize(value), quiet)
+
+    /** Записывает значения по ключам, неизвестные ключи и неверные типы отбрасываются. */
+    fun apply(options: List<Opt<*>>, values: Map<String, Any>) {
+        options.forEach { opt -> values[opt.key]?.let { setAny(opt, it, true) } }
+        listeners.forEach { it() }
+    }
+
     fun reset(options: List<Opt<*>>) {
         options.forEach { resetOne(it) }
         listeners.forEach { it() }
