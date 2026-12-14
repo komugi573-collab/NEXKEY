@@ -155,11 +155,12 @@ fun MainActivity.settingsScreen(): View {
     controls.add(label("Режимы", 18f))
     optionViews(listOf(S.mode, S.gameMode, S.powerSave, S.incognito, S.mascotMotion)).forEach { controls.add(it, margin = 2) }
     controls.add(label("«Приподнятый узкий» заменяет плавающий режим: свободно перемещать окно клавиатуры по экрану это приложение не умеет.", 13f, Ui.MUTED))
+    controls.add(chip("Нижняя строка: состав и порядок клавиш") { navigate("bottom") }, margin = 4)
     controls.add(chip("Повторить знакомство") { startActivity(Intent(this@settingsScreen, OnboardingActivity::class.java)) }, margin = 4)
     controls.add(chip("Сбросить все настройки") {
         confirm("Вернуть настройки по умолчанию? Буфер, словарь и темы останутся.") {
             nexkey.settings.reset(S.effectOptions + S.lookOptions + S.soundOptions + S.languageOptions + S.smartOptions + S.clipOptions +
-                listOf(S.theme, S.mode, S.gameMode, S.powerSave, S.incognito, S.mascotMotion, S.toolbar))
+                listOf(S.theme, S.mode, S.gameMode, S.powerSave, S.incognito, S.mascotMotion, S.toolbar, S.bottomRow) + S.scheduleOptions)
             render()
         }
     }, margin = 4)

@@ -42,6 +42,8 @@ interface KeyboardListener {
     fun onDeleteSelection() {}
     fun onLangLong() {}
     fun onSwitchLanguage() {}
+    /** Кнопки сбоку в режиме для одной руки: «standard» вернуть обычный вид, «left»/«right» — сменить сторону. */
+    fun onSetMode(mode: String) {}
 }
 
 /** Клавиатура целиком рисуется на Canvas: мультитач, долгое нажатие, жесты, эффекты и TalkBack. */
@@ -49,6 +51,12 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     private class Box(val key: Key, val rect: RectF)
 
     private enum class Mode { NORMAL, POPUP, SPACE_DRAG, DELETE_DRAG, DONE }
+
+    /** Кнопка в свободной зоне режима для одной руки. */
+    private class SideButton(val rect: RectF, val label: String, val mode: String)
+
+    private val sideButtons = ArrayList<SideButton>()
+    private var sideTouch: Pair<Int, SideButton>? = null
 
     private class Touch(var box: Box, val x0: Float) {
         var mode = Mode.NORMAL
@@ -90,7 +98,27 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
 
     private fun dp(v: Float) = v * density
 
+    private var fader: android.animation.ValueAnimator? = null
+
+    /** Плавная смена темы: промежуточные цвета обновляются 12 раз за время перехода, чтобы не нагружать устройство. */
+    fun fadeTo(from: Theme, to: Theme, ms: Long = 700L) {
+        fader?.cancel()
+        var last = -1
+        fader = android.animation.ValueAnimator.ofInt(0, 12).apply {
+            duration = ms
+            addUpdateListener {
+                val step = it.animatedValue as Int
+                if (step == last) return@addUpdateListener
+                last = step
+                renderer.setup(if (step >= 12) to else Theme.blend(from, to, step / 12f), width.coerceAtLeast(1), height.coerceAtLeast(1))
+                invalidate()
+            }
+            start()
+        }
+    }
+
     fun configure(prefs: Prefs, theme: Theme, background: Bitmap?) {
+        fader?.cancel()
         this.prefs = prefs
         val reduced = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         val saving = prefs[S.powerSave]
@@ -154,6 +182,8 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
 
     private fun place() {
         boxes.clear()
+        sideButtons.clear()
+        sideTouch = null
         if (width == 0 || rows.isEmpty()) return
         val gap = dp(prefs[S.keyGap].toFloat())
         val mode = prefs[S.mode]
@@ -164,6 +194,16 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
             "left" -> { content = minOf(content, width * .82f); left = 0f }
             "right" -> { content = minOf(content, width * .82f); left = width - content }
             "float" -> { content = minOf(content, width * .8f); left = (width - content) / 2 }
+        }
+        // В режимах «слева»/«справа» в свободной зоне — кнопки: сменить сторону и вернуть обычный вид.
+        if ((mode == "left" || mode == "right") && width - content >= dp(44f)) {
+            val zoneLeft = if (mode == "left") content else 0f
+            val zoneRight = if (mode == "left") width.toFloat() else left
+            val size = minOf(dp(46f), zoneRight - zoneLeft - dp(8f), (height - dp(16f)) / 2f)
+            val cx = (zoneLeft + zoneRight) / 2
+            val top = dp(8f)
+            sideButtons.add(SideButton(RectF(cx - size / 2, top, cx + size / 2, top + size), "⇄", if (mode == "left") "right" else "left"))
+            sideButtons.add(SideButton(RectF(cx - size / 2, top + size + dp(8f), cx + size / 2, top + size * 2 + dp(8f)), "⤢", "standard"))
         }
         val split = if (mode == "split" && width >= dp(520f)) content * .2f else 0f
         val bottom = dp(4f) + if (mode == "float") dp(44f) else 0f
@@ -208,6 +248,13 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
         }
         effects.draw(canvas, corner, now)
         for (box in boxes) drawLabel(canvas, box)
+        for (b in sideButtons) {
+            val held = sideTouch?.second === b
+            renderer.drawKey(canvas, b.rect, theme.func, held, 0f)
+            text.color = theme.text
+            text.alpha = 255
+            center(canvas, b.label, b.rect, min(b.rect.height() * .5f, dp(24f)))
+        }
         drawPopup(canvas)
         if (effects.hasActive) postInvalidateOnAnimation()
         else if (motion && isShown) postInvalidateDelayed(if (renderer.animatedOutline) 33L else 50L)
@@ -366,6 +413,11 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private fun down(id: Int, x: Float, y: Float) {
+        sideButtons.firstOrNull { it.rect.contains(x, y) }?.let {
+            sideTouch = id to it
+            invalidate()
+            return
+        }
         // Быстрый набор: предыдущая буква вводится в момент касания следующей, порядок сохраняется.
         for (t in touches.values.toList()) {
             val kind = t.box.key.kind
@@ -471,6 +523,15 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private fun up(id: Int) {
+        sideTouch?.let { (touchId, button) ->
+            if (touchId == id) {
+                sideTouch = null
+                invalidate()
+                feedback.key(KeyKind.SYMBOLS, prefs)
+                listener?.onSetMode(button.mode)
+                return
+            }
+        }
         val t = touches.remove(id) ?: return
         stopTimers(t)
         when (t.mode) {
@@ -497,6 +558,7 @@ class KeyboardView(context: Context, private val feedback: Feedback) : View(cont
     }
 
     private fun cancelAll() {
+        sideTouch = null
         for (t in touches.values) {
             stopTimers(t)
             if (t.mode == Mode.DELETE_DRAG) listener?.onSelectWords(0)

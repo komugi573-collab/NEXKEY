@@ -38,6 +38,7 @@ class NexKeyApp : Application() {
         }
         settings = SettingsStore(this, scope)
         repository = Repository(this)
+        settings.observe { com.nexkey.keyboard.data.ThemeAuto.onSettingsChanged(settings) }
         scope.launch {
             repository.load()
             repository.cleanup(settings.current)

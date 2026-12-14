@@ -64,7 +64,7 @@ class Dictionary(words: List<String>, val lang: String) {
         keys = buffer
     }
 
-    private val rows = if (lang == "ru") listOf("йцукенгшщзхъ", "фывапролджэ", "ячсмитьбю") else listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
+    private val rows = Languages.of(lang).rows.takeIf { it.size >= 3 } ?: listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
     private val pos = HashMap<Char, Pair<Float, Int>>().also { m ->
         rows.forEachIndexed { r, s -> s.forEachIndexed { i, c -> m[c] = (i + r * .5f) to r } }
     }

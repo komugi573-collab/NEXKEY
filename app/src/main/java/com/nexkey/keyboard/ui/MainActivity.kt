@@ -54,6 +54,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        com.nexkey.keyboard.data.ThemeAuto.sync(nexkey.settings, this)
         render()
     }
 
@@ -148,6 +149,9 @@ class MainActivity : Activity() {
             "settings" -> settingsScreen()
             "privacy" -> privacyScreen()
             "about" -> aboutScreen()
+            "schedule" -> scheduleScreen()
+            "bottom" -> bottomRowScreen()
+            "presets" -> presetsScreen()
             else -> homeScreen()
         }
     }
@@ -209,7 +213,9 @@ class MainActivity : Activity() {
 
     private val tiles = listOf(
         Tile("🎨", "Темы", "Коллекция и свои темы", "themes", 0xFFC084FC.toInt()),
+        Tile("🌗", "Тема по времени", "День и ночь сами", "schedule", 0xFFFDE047.toInt()),
         Tile("✨", "Эффекты", "16 эффектов нажатия", "effects", 0xFF38BDF8.toInt()),
+        Tile("🎛", "Наборы эффектов", "Свои и по темам", "presets", 0xFF2DD4BF.toInt()),
         Tile("🖌", "Вид", "Размеры, фон, шрифт", "look", 0xFFF472B6.toInt()),
         Tile("📋", "Буфер", "История и избранное", "clipboard", 0xFF34D399.toInt()),
         Tile("🔊", "Звуки", "Звук и вибрация", "sounds", 0xFFFBBF24.toInt()),
@@ -294,6 +300,6 @@ class MainActivity : Activity() {
         private const val KEY_CRASH = "crash"
         private const val KEY_OFFERED = "onboardingOffered"
         private val SCREENS = setOf("home", "themes", "theme_preview", "theme_edit", "look", "effects", "clipboard", "clips",
-            "sounds", "languages", "smart", "tools", "settings", "privacy", "about")
+            "sounds", "languages", "smart", "tools", "settings", "privacy", "about", "schedule", "bottom", "presets")
     }
 }

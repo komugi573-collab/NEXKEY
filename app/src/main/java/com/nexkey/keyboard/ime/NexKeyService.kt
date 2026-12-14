@@ -93,6 +93,8 @@ class NexKeyService : InputMethodService(), KeyboardListener {
     private val typing = Typing(editor)
 
     private val settingsListener: () -> Unit = { apply() }
+    private var shownTheme: Theme? = null
+    private var scheduleJob: kotlinx.coroutines.Job? = null
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { captureClip() }
     private val clipboard: ClipboardManager get() = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
@@ -159,6 +161,15 @@ class NexKeyService : InputMethodService(), KeyboardListener {
         endSearch()
         closePanel()
         captureClip()
+        // Тема по расписанию: проверяем при показе и затем раз в минуту, пока клавиатура на экране.
+        com.nexkey.keyboard.data.ThemeAuto.sync(app.settings, this)
+        scheduleJob?.cancel()
+        scheduleJob = scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(60_000)
+                com.nexkey.keyboard.data.ThemeAuto.sync(app.settings, this@NexKeyService)
+            }
+        }
         apply()
         updateShift()
     }
@@ -166,10 +177,17 @@ class NexKeyService : InputMethodService(), KeyboardListener {
     override fun onFinishInputView(finishingInput: Boolean) {
         super.onFinishInputView(finishingInput)
         suggestJob?.cancel()
+        scheduleJob?.cancel()
         endSearch()
         closePanel()
         typing.reset()
         words = emptyList()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Системная тёмная тема могла смениться — для режима «как в системе».
+        com.nexkey.keyboard.data.ThemeAuto.sync(app.settings, this)
     }
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
@@ -200,8 +218,17 @@ class NexKeyService : InputMethodService(), KeyboardListener {
     private fun apply() {
         val view = keyboard ?: return
         val p = prefs
-        view.configure(p, theme(), Backgrounds.load(this, p))
-        (view.parent?.parent as? View)?.setBackgroundColor(theme().bg2 or 0xFF000000.toInt())
+        val current = theme()
+        val before = shownTheme
+        shownTheme = current
+        if (p[S.themeFade] && before != null && before.id != current.id && view.isShown) {
+            // Плавная смена: сначала настройки со старой темой, затем 0,7-секундный переход к новой.
+            view.configure(p, before, Backgrounds.load(this, p))
+            view.fadeTo(before, current)
+        } else {
+            view.configure(p, current, Backgrounds.load(this, p))
+        }
+        (view.parent?.parent as? View)?.setBackgroundColor(current.bg2 or 0xFF000000.toInt())
         view.secure = privateField
         view.language = Languages.of(language())
         view.setRows(Layouts.build(page, language(), field, p[S.numberRow], languages().size > 1, query == null, p[S.bottomRow]))
@@ -577,6 +604,10 @@ class NexKeyService : InputMethodService(), KeyboardListener {
 
     override fun onLangLong() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
+    }
+
+    override fun onSetMode(mode: String) {
+        app.settings.set(S.mode, mode)
     }
 
     override fun onSwitchLanguage() {

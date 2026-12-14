@@ -17,6 +17,11 @@ import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
 import com.nexkey.keyboard.core.Calculator
+import com.nexkey.keyboard.core.CaseFix
+import com.nexkey.keyboard.core.NumberWords
+import com.nexkey.keyboard.core.TemplateVars
+import com.nexkey.keyboard.core.Translit
+import com.nexkey.keyboard.core.Units
 import com.nexkey.keyboard.core.Clip
 import com.nexkey.keyboard.core.ClipRules
 import com.nexkey.keyboard.core.ClipSort
@@ -210,20 +215,22 @@ class Panels(private val ime: NexKeyService) {
     private fun clipboardPanel(): View {
         val holder = context.column()
         var favorites = false
+        var pinnedOnly = false
         fun reload() {
             ime.scope.launch {
-                val clips = ClipRules.view(ime.app.repository.clips(), "", ClipSort.DATE_NEW, favorites)
+                val clips = ClipRules.view(ime.app.repository.clips(), "", ClipSort.DATE_NEW, favorites).filter { !pinnedOnly || it.pinned }
                 holder.removeAllViews()
                 if (!prefs[S.clipHistory]) {
                     holder.add(context.label("История выключена. Включить её можно только вручную в разделе «Буфер».", 13f, ime.theme().text))
                 }
-                if (clips.isEmpty()) holder.add(context.label("Записей нет", 14f, ime.theme().text))
+                if (clips.isEmpty()) holder.add(context.label(if (pinnedOnly) "Закреплённых нет. Нажмите 📍 у записи, чтобы закрепить." else "Записей нет", 14f, ime.theme().text))
                 else holder.add(clipList(clips) { reload() }, Ui.MATCH, 0, 1f)
             }
         }
         reload()
         return frame("Буфер",
             "⭐" to { favorites = !favorites; reload() },
+            "📌" to { pinnedOnly = !pinnedOnly; reload() },
             "🔍" to {
                 ime.scope.launch {
                     val all = ime.app.repository.clips()
@@ -296,6 +303,10 @@ class Panels(private val ime: NexKeyService) {
     // История живёт только в памяти, не сохраняется и не пишется в скрытых полях.
     private val calcHistory = ArrayList<Pair<String, String>>()
 
+    private var showUnits = false
+    private var unitGroup = 0
+    private var unitFrom = 0
+
     private fun calcResult(): String? = Calculator.evaluate(expression, degrees, lastAnswer)
 
     private fun calcInsertBoth() {
@@ -305,6 +316,7 @@ class Panels(private val ime: NexKeyService) {
 
     private fun calculatorPanel(): View {
         if (showHistory) return calculatorHistory()
+        if (showUnits) return unitsPanel()
         val theme = ime.theme()
         val line = context.label("", 15f, theme.text).apply { gravity = Gravity.END; maxLines = 2; alpha = .7f }
         val answer = context.label("", 26f, theme.text).apply { gravity = Gravity.END; maxLines = 1; typeface = android.graphics.Typeface.DEFAULT_BOLD }
@@ -394,10 +406,44 @@ class Panels(private val ime: NexKeyService) {
         return frame(
             "Калькулятор",
             "История" to { showHistory = true; ime.openPanel("calc") },
+            "Единицы" to { showUnits = true; ime.openPanel("calc") },
             "Вставить" to { val r = calcResult(); if (r != null) ime.insert(r) },
             backspace = false,
             body = body
         )
+    }
+
+    /** Конвертер единиц: берёт результат калькулятора (или 1) и показывает его во всех единицах группы. */
+    private fun unitsPanel(): View {
+        val theme = ime.theme()
+        val group = Units.groups[unitGroup.coerceIn(0, Units.groups.lastIndex)]
+        val from = group.units[unitFrom.coerceIn(0, group.units.lastIndex)]
+        val value = calcResult()?.replace(',', '.')?.toDoubleOrNull()?.takeIf { it.isFinite() } ?: 1.0
+        val body = context.column(4)
+        body.add(context.label("${Calculator.format(value)} ${from.symbol} — ${from.title}", 15f, theme.text), margin = 2)
+        val groups = context.row()
+        Units.groups.forEachIndexed { i, g ->
+            groups.add(context.chip(g.title, i == unitGroup) { unitGroup = i; unitFrom = 0; ime.openPanel("calc") },
+                Ui.WRAP, context.dp(38), margin = 2)
+        }
+        body.add(HorizontalScrollView(context).apply { addView(groups) })
+        val froms = context.row()
+        group.units.forEachIndexed { i, u ->
+            froms.add(context.chip(u.symbol, i == unitFrom) { unitFrom = i; ime.openPanel("calc") },
+                Ui.WRAP, context.dp(38), margin = 2)
+        }
+        body.add(HorizontalScrollView(context).apply { addView(froms) })
+        val list = context.column(3)
+        group.units.filter { it !== from }.forEach { to ->
+            val text = Calculator.format(Units.convert(value, from, to))
+            list.add(context.chip("$text ${to.symbol}  ·  ${to.title}") { ime.insert(text) }.apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setOnLongClickListener { ime.insert("$text ${to.symbol}"); true }
+            }, margin = 2)
+        }
+        list.add(context.label("Нажатие вставляет число, долгое — число с единицей.", 12f, theme.text), margin = 2)
+        body.add(ScrollView(context).apply { addView(list) }, Ui.MATCH, 0, 1f)
+        return frame("Единицы", "Назад" to { showUnits = false; ime.openPanel("calc") }, backspace = false, body = body)
     }
 
     private fun calculatorHistory(): View {
@@ -469,16 +515,56 @@ class Panels(private val ime: NexKeyService) {
             }, Ui.WRAP, context.dp(40), margin = 2)
         }
         body.add(HorizontalScrollView(context).apply { addView(styles) })
+        // Быстрые инструменты: работают с выделенным текстом, «Исправить регистр» — ещё и с последним словом.
+        val quick = context.row()
+        fun selectedOrNull(): String? = ime.connection()?.getSelectedText(0)?.toString()?.takeIf { it.isNotEmpty() }
+        quick.add(context.chip("Aa Исправить регистр") {
+            val c = ime.connection() ?: return@chip
+            val selected = selectedOrNull()
+            if (selected != null) {
+                val fixed = CaseFix.fixText(selected)
+                if (fixed == selected) info.text = "Регистр уже в порядке" else c.commitText(fixed, 1)
+            } else {
+                val before = c.getTextBeforeCursor(64, 0)?.toString().orEmpty()
+                val word = before.takeLastWhile { it.isLetter() || it == '\'' || it == '-' }
+                val fixed = CaseFix.fixWord(word)
+                if (word.isEmpty() || fixed == word) info.text = "Нечего исправлять"
+                else { c.deleteSurroundingText(word.length, 0); c.commitText(fixed, 1) }
+            }
+        }, Ui.WRAP, context.dp(40), margin = 2)
+        quick.add(context.chip("Транслит") {
+            val selected = selectedOrNull()
+            if (selected == null) info.text = "Сначала выделите текст"
+            else ime.connection()?.commitText(Translit.convert(selected), 1)
+        }, Ui.WRAP, context.dp(40), margin = 2)
+        quick.add(context.chip("Сумма прописью") {
+            val selected = selectedOrNull()
+            val words = selected?.let { NumberWords.rubles(it.trim()) }
+            if (words == null) info.text = "Выделите сумму, например 1234,56"
+            else ime.connection()?.commitText("$selected ($words)", 1)
+        }, Ui.WRAP, context.dp(40), margin = 2)
+        body.add(HorizontalScrollView(context).apply { addView(quick) })
         refreshCounter()
         return frame("Редактирование", body = ScrollView(context).apply { addView(body) })
     }
 
     // ── Шаблоны ──────────────────────────────────────────────────
 
+    /** Подставляет {дата}, {время} и т. п.; буфер читается только при необходимости и не в закрытых полях. */
+    private fun expandTemplate(phrase: String): String {
+        if (!TemplateVars.has(phrase)) return phrase
+        val clip = if (phrase.contains("{буфер}") && !ime.privateField && !prefs[S.incognito]) {
+            runCatching {
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+            }.getOrDefault("")
+        } else ""
+        return TemplateVars.expand(phrase, java.time.LocalDateTime.now(), clip)
+    }
+
     private fun templatePanel(): View {
         val list = context.column(4)
         Lines.parse(prefs[S.templates]).forEach { phrase ->
-            list.add(context.chip(phrase) { ime.insert(phrase) }.apply { gravity = Gravity.START }, margin = 3)
+            list.add(context.chip(phrase) { ime.insert(expandTemplate(phrase)) }.apply { gravity = Gravity.START }, margin = 3)
         }
         return frame("Шаблоны и быстрые ответы",
             "＋" to {
